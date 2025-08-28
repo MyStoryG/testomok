@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오목 게임</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+        }
+        h1 {
+            color: #333;
+        }
+        #game-info {
+            margin-bottom: 10px;
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+        canvas {
+            background-color: #e4b268;
+            border: 2px solid #333;
+            cursor: pointer;
+        }
+        button {
+            margin-top: 15px;
+            padding: 10px 20px;
+            font-size: 1em;
+            cursor: pointer;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            background-color: #fff;
+        }
+        button:hover {
+            background-color: #e0e0e0;
+        }
+    </style>
+</head>
+<body>
+    <h1>오목</h1>
+    <div id="game-info">흑돌 차례</div>
+    <canvas id="omok-board" width="600" height="600"></canvas>
+    <button id="reset-button">다시 시작</button>
+
+    <script>
+        const canvas = document.getElementById('omok-board');
+        const ctx = canvas.getContext('2d');
+        const resetButton = document.getElementById('reset-button');
+        const gameInfo = document.getElementById('game-info');
+
+        const BOARD_SIZE = 15;
+        const CELL_SIZE = 40;
+        const PADDING = 20;
+
+        let board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(0));
+        let currentPlayer = 1; // 1 for black, 2 for white
+        let gameOver = false;
+
+        function drawBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#e4b268';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1;
+
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                // Vertical lines
+                ctx.beginPath();
+                ctx.moveTo(PADDING + i * CELL_SIZE, PADDING);
+                ctx.lineTo(PADDING + i * CELL_SIZE, PADDING + (BOARD_SIZE - 1) * CELL_SIZE);
+                ctx.stroke();
+
+                // Horizontal lines
+                ctx.beginPath();
+                ctx.moveTo(PADDING, PADDING + i * CELL_SIZE);
+                ctx.lineTo(PADDING + (BOARD_SIZE - 1) * CELL_SIZE, PADDING + i * CELL_SIZE);
+                ctx.stroke();
+            }
+
+            // Draw stones
+            for (let y = 0; y < BOARD_SIZE; y++) {
+                for (let x = 0; x < BOARD_SIZE; x++) {
+                    if (board[y][x] !== 0) {
+                        drawStone(x, y, board[y][x]);
+                    }
+                }
+            }
+        }
+
+        function drawStone(x, y, player) {
+            const stoneX = PADDING + x * CELL_SIZE;
+            const stoneY = PADDING + y * CELL_SIZE;
+            const radius = CELL_SIZE / 2 - 2;
+
+            ctx.beginPath();
+            ctx.arc(stoneX, stoneY, radius, 0, Math.PI * 2);
+            ctx.fillStyle = player === 1 ? '#000' : '#fff';
+            ctx.fill();
+            ctx.strokeStyle = '#aaa';
+            ctx.stroke();
+        }
+
+        function checkWin(x, y) {
+            const player = board[y][x];
+            if (player === 0) return false;
+
+            // Directions: horizontal, vertical, diagonal (down-right), diagonal (up-right)
+            const directions = [
+                { x: 1, y: 0 },
+                { x: 0, y: 1 },
+                { x: 1, y: 1 },
+                { x: 1, y: -1 }
+            ];
+
+            for (const dir of directions) {
+                let count = 1;
+                // Check in the positive direction
+                for (let i = 1; i < 5; i++) {
+                    const newX = x + i * dir.x;
+                    const newY = y + i * dir.y;
+                    if (newX >= 0 && newX < BOARD_SIZE && newY >= 0 && newY < BOARD_SIZE && board[newY][newX] === player) {
+                        count++;
+                    } else {
+                        break;
+                    }
+                }
+                // Check in the negative direction
+                for (let i = 1; i < 5; i++) {
+                    const newX = x - i * dir.x;
+                    const newY = y - i * dir.y;
+                    if (newX >= 0 && newX < BOARD_SIZE && newY >= 0 && newY < BOARD_SIZE && board[newY][newX] === player) {
+                        count++;
+                    } else {
+                        break;
+                    }
+                }
+
+                if (count >= 5) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        
+        function handleCanvasClick(event) {
+            if (gameOver) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = event.clientX - rect.left;
+            const mouseY = event.clientY - rect.top;
+
+            const x = Math.round((mouseX - PADDING) / CELL_SIZE);
+            const y = Math.round((mouseY - PADDING) / CELL_SIZE);
+
+            if (x < 0 || x >= BOARD_SIZE || y < 0 || y >= BOARD_SIZE) return;
+
+            if (board[y][x] === 0) {
+                board[y][x] = currentPlayer;
+                drawBoard();
+
+                if (checkWin(x, y)) {
+                    gameOver = true;
+                    const winner = currentPlayer === 1 ? '흑돌' : '백돌';
+                    setTimeout(() => {
+                        gameInfo.textContent = `${winner} 승리!`;
+                        alert(`${winner}이(가) 이겼습니다!`);
+                    }, 100);
+                } else {
+                    currentPlayer = currentPlayer === 1 ? 2 : 1;
+                    gameInfo.textContent = `${currentPlayer === 1 ? '흑돌' : '백돌'} 차례`;
+                }
+            }
+        }
+
+        function resetGame() {
+            board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(0));
+            currentPlayer = 1;
+            gameOver = false;
+            gameInfo.textContent = '흑돌 차례';
+            drawBoard();
+        }
+
+        canvas.addEventListener('click', handleCanvasClick);
+        resetButton.addEventListener('click', resetGame);
+
+        // Initial draw
+        drawBoard();
+    </script>
+</body>
+</html>
